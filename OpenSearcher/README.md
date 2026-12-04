@@ -1,125 +1,58 @@
-# Deep-KGQA: 基于知识图谱的深度搜索QA数据生成系统
+# OpenSearcher
 
-## 📖 项目简介
+English | [简体中文](REAMDE_zh.md)
 
-Deep-KGQA 是一个用于构造 **Deep Search** 训练数据的自动化系统。它从 Wikidata 知识图谱出发，构建复杂的推理 DAG（有向无环图），并结合 Wikipedia 内容，生成需要多跳推理的高质量问答对。
+OpenSearcher uses the Deep-KGQA pipeline to generate multi-hop question–answer pairs for deep search. Starting from a Wikidata entity, it builds a reasoning graph and uses Wikipedia passages to turn that graph into a question. The question describes intermediate entities indirectly, so a solver has to follow clues across sources. Each example retains the answer's Wikidata ID and the graph relationships used to construct it.
 
-### 核心目标
+## How the pipeline works
 
-生成的问答数据具有以下特点：
-- 🔗 **多跳推理**：问题答案需要通过多个实体关系链条推导
-- 🔍 **工具使用必要性**：问题足够模糊，AI 无法仅凭内部知识回答，必须使用搜索工具
-- 🎭 **实体模糊化**：中间实体被描述性语言替代，增加搜索难度
-- 📊 **可追溯性**：保留完整的推理路径和知识图谱结构
+| Stage | What it does | Output under `project_root` |
+| --- | --- | --- |
+| Build the graph | Query Wikidata for relationships that distinguish the seed entity, then expand them into a directed acyclic graph (DAG). | `dag/{qid}.json` |
+| Retrieve evidence | Fetch Wikipedia text for entities in the graph through Wikipedia or a configured local service. | `wiki_pedia/{qid}.text` |
+| Generate the question | Describe expanded entities in topological order, using ancestor context. Generate a base question, then rewrite it using less explicit clues, such as broader time ranges or relationships. | `item_description/`, `base_query/{qid}.json`, `fuzzy_query/{qid}.json` |
 
-## 🏗️ 系统架构
+## Quick start
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        Deep-KGQA 数据生成流水线                       │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  输入: seed_entities.jsonl (种子实体列表)                            │
-│                    ↓                                                │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │ 阶段1: DAG 生成 (graph_builder.py)                          │   │
-│  │   • 从种子实体出发查询 Wikidata                              │   │
-│  │   • 构建识别集 (Distinguishing Set)                         │   │
-│  │   • 递归扩展形成推理 DAG                                     │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-│                    ↓ 输出: dag/{qid}.json                          │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │ 阶段2: Wikipedia 内容获取 (wikipedia_fetcher.py)            │   │
-│  │   • 为 DAG 中的实体获取 Wikipedia 文本                       │   │
-│  │   • 支持本地服务 / 公网 API 两种模式                         │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-│                    ↓ 输出: wiki_pedia/{qid}.text                   │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │ 阶段3: QA 生成 (qa_generate.py)                             │   │
-│  │   3.1 实体描述生成 (Item Description)                       │   │
-│  │       • 按拓扑排序处理 DAG 节点                              │   │
-│  │       • 结合祖先上下文生成描述                               │   │
-│  │   3.2 Base Query 生成                                       │   │
-│  │       • 基于图结构生成多跳问题                               │   │
-│  │   3.3 Fuzzy Query 生成                                      │   │
-│  │       • 对问题进行模糊化处理                                 │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-│                    ↓ 输出: fuzzy_query/{qid}.json                  │
-│                                                                     │
-│  最终输出: 包含推理路径、实体描述、模糊化问题的 JSON 文件            │
-└─────────────────────────────────────────────────────────────────────┘
-```
+Run the commands below from the directory containing this README (`OpenSearcher/` in the REDSearcher repository).
 
-## 📁 项目结构
-
-```
-deep-kgqa/
-├── config/                     # 配置文件目录
-│   ├── config.example.yaml     # 配置示例
-│   └── env.example             # 环境变量模板
-├── src/                        # 源代码
-│   ├── engine_mp.py            # 🚀 主入口 (多进程版)
-│   ├── engine.py               # 单线程/线程池版引擎
-│   ├── config.py               # 配置管理
-│   ├── graph_builder.py        # DAG 构建器
-│   ├── graph.py                # 图数据结构
-│   ├── dag.py                  # DAG 数据结构
-│   ├── wikipedia_fetcher.py    # Wikipedia 获取器
-│   ├── qa_generate.py          # QA 生成器
-│   ├── prompt.py               # LLM Prompt 模板
-│   └── utils/
-│       ├── wikidata_utils.py   # Wikidata SPARQL 客户端
-│       └── logger.py           # 日志系统
-├── scripts/                    # 运行脚本
-│   └── run.sh                  # 多进程引擎启动脚本
-└── requirements.txt            # Python 依赖
-```
-
-## 🚀 快速开始
-
-### 1. 环境准备
+### 1. Install dependencies and copy the configuration templates
 
 ```bash
-# 安装依赖
-pip install -r requirements.txt
-
-# 复制配置文件
+python -m pip install -r requirements.txt
+python -m pip install PyYAML openai
 cp config/config.example.yaml config.yaml
 cp config/env.example .env
 ```
 
-### 2. 配置文件
+Supply these four graph resources under `data/` before starting the engine. They are loaded at startup, including when working from existing DAGs.
 
-编辑 `config.yaml`，关键配置项：
+- `pid2label.json`
+- `pid2label_filtered.json`
+- `concept.json`
+- `prop_freq_less_than_3M.json`
+
+### 2. Configure the services
+
+Edit the relevant sections of the copied `config.yaml`. The example uses the public Wikidata SPARQL endpoint and selects Gemini for entity descriptions and question generation.
 
 ```yaml
-# 数据存储根目录
-project_root: '/path/to/your/data'
-
-# Wikidata SPARQL 端点
+project_root: './data'
 wikidata:
   endpoint_url: 'https://query.wikidata.org/sparql'
-
-# 代理配置 (访问公网时可能需要)
 proxy:
   enabled: false
-  url: 'http://your-proxy:port'
-
-# Gemini API (用于 LLM 生成)
-gemini:
-  api_key: ''  # 在 .env 中设置 GEMINI_API_KEY 和 GEMINI_ENDPOINT
-
-# QA 生成使用的 LLM
+  url: ''
 qa_generation:
-  description_use_gemini: true   # 描述生成使用 Gemini
-  fuzzy_use_gemini: true         # 模糊化使用 Gemini
+  description_use_gemini: true
+  fuzzy_use_gemini: true
 ```
 
-运行命令时请从仓库根目录启动。图构建依赖 `data/` 中的 `pid2label.json`、`pid2label_filtered.json`、`concept.json` 和 `prop_freq_less_than_3M.json`，需自行准备。
+Set `GEMINI_ENDPOINT` and `GEMINI_API_KEY` in `.env`. The client expects an endpoint that accepts a Gemini `generateContent` request and an `api-key` header. To use a local OpenAI-compatible service for either stage, set that stage's Gemini switch to `false` and configure its endpoint, model name and token. The template lists the `DESCRIPTION_LLM_*` and `FUZZY_LLM_*` variables.
 
-### 3. 准备种子实体
+### 3. Choose a seed file
 
-可以使用仓库自带的 `data/seed_test_rare.jsonl`，也可以按下面的格式创建自己的种子文件：
+Use the included `data/seed_test_rare.jsonl` or supply a JSONL file with one Wikidata ID and label per line.
 
 ```jsonl
 {"qid": "Q937", "label": "Albert Einstein"}
@@ -127,139 +60,85 @@ qa_generation:
 {"qid": "Q60", "label": "New York City"}
 ```
 
-### 4. 运行
+### 4. Run the engine
 
 ```bash
-# 完整流程: DAG → Wikipedia → QA
-./scripts/run.sh --mode full --input data/seed_test_rare.jsonl --config_path config.yaml
+# Build graphs, fetch Wikipedia evidence and generate questions.
+./scripts/run.sh --mode full --input data/seed_test_rare.jsonl -c config.yaml
 
-# 仅生成 DAG
+# Build graphs only.
 ./scripts/run.sh --mode dag --input data/seed_test_rare.jsonl -c config.yaml
 
-# 从已有 DAG 生成 QA
-./scripts/run.sh --mode qa --dag-dir /path/to/dag/dir -c config.yaml
+# Fetch evidence and generate questions from existing graphs.
+./scripts/run.sh --mode qa --dag-dir data/dag -c config.yaml
 ```
 
-## ⚙️ 配置系统详解
+## Configuration reference
 
-### 配置加载优先级 (从低到高)
+For the settings below, environment variables override YAML values. Values already set in the shell take precedence over the dotenv file. Local model credentials have their own precedence rule: the client uses a nonempty stage-specific YAML value first, then reads the corresponding environment variable.
 
-1. **YAML 配置文件** - 基础配置
-2. **.env 文件** - 敏感信息 (API Key 等)
-3. **环境变量** - 运行时覆盖
+| Environment variable | YAML setting | Purpose |
+| --- | --- | --- |
+| `GEMINI_ENDPOINT` | `gemini.url` | Generation endpoint |
+| `GEMINI_API_KEY` | `gemini.api_key` | Generation service credential |
+| `PROXY_URL` | `proxy.url` | Proxy address |
+| `PROXY_ENABLED` | `proxy.enabled` | Enable or disable the proxy |
+| `WIKIDATA_ENDPOINT` | `wikidata.endpoint_url` | Wikidata query endpoint |
+| `DAG_WORKERS` | `concurrency.dag_generation_workers` | Graph construction workers |
+| `WIKI_WORKERS` | `concurrency.wikipedia_workers` | Wikipedia retrieval workers |
+| `QA_WORKERS` | `concurrency.qa_generation_workers` | Question generation workers |
+| `LOG_LEVEL` | `logging.level` | Logging verbosity |
 
-### 支持环境变量覆盖的配置
+Pass the YAML file with `-c` or `--config_path`. To load a different dotenv file, set `dot_env` in the YAML and pass that configuration on the command line.
 
-| 环境变量 | 对应配置 | 说明 |
-|----------|----------|------|
-| `GEMINI_ENDPOINT` | `gemini.url` | 支持 generateContent 请求和 api-key 请求头的服务地址 |
-| `GEMINI_API_KEY` | `gemini.api_key` | Gemini API 密钥 |
-| `PROXY_URL` | `proxy.url` | 代理地址 |
-| `PROXY_ENABLED` | `proxy.enabled` | 是否启用代理 |
-| `WIKIDATA_ENDPOINT` | `wikidata.endpoint_url` | SPARQL 端点 |
-| `DAG_WORKERS` | `concurrency.dag_generation_workers` | DAG 并发数 |
-| `WIKI_WORKERS` | `concurrency.wikipedia_workers` | Wikipedia 并发数 |
-| `QA_WORKERS` | `concurrency.qa_generation_workers` | QA 并发数 |
-| `LOG_LEVEL` | `logging.level` | 日志级别 |
+### Graph construction and concurrency
 
-### 使用自定义 .env 文件
-
-在 YAML 配置中指定：
+Choose `dfs` for depth-first expansion, `bfs` for breadth-first expansion, or `hybrid` to expand breadth-first near the root and depth-first beyond `hybrid_bfs_limit`. Strict mode verifies that a distinguishing set uniquely identifies the entity.
 
 ```yaml
-dot_env: '/path/to/your/.env'
+dag:
+  min_chain_length: 2
+  default_max_chain_length: 5
+  search_strategy: 'hybrid'
+  hybrid_bfs_limit: 2
+  strict_mode: true
+
+concurrency:
+  dag_generation_workers: 10
+  wikipedia_workers: 5
+  qa_generation_workers: 10
 ```
 
-## 📊 输出数据格式
+The multiprocessing engine uses a separate process pool for each stage. Tune each worker count to the capacity of the service that stage calls.
 
-### fuzzy_query/{qid}.json (最终输出)
+## Output format
+
+The final file, `fuzzy_query/{qid}.json`, contains the generated question, its answer and the supporting graph. Here is an abbreviated example showing the question fields:
 
 ```json
 {
-  "dag_file": "dag/Q937.json",
-  "reasoning_path": [
-    ["Entity A", "relation", "Entity B"],
-    ["Entity B", "relation", "Entity C"]
-  ],
-  "entity_info": {
-    "Entity A": {
-      "qid": "Q123",
-      "is_expanded": true,
-      "generated_description": "..."
-    }
-  },
-  "expanded_nodes": ["Q123", "Q456"],
-  "leaf_nodes": ["Q789"],
   "answer_entity": "Albert Einstein",
   "answer_qid": "Q937",
-  "final_complex_query": "这是一个需要多跳推理的复杂问题...",
-  "base_query_reference": "原始问题...",
-  "dot_format": "digraph { ... }"
+  "base_query_reference": "Which physicist won the 1921 Nobel Prize in Physics?",
+  "final_complex_query": "Which physicist received a Scandinavian prize in the early 1920s for explaining how light can eject electrons from a material?"
 }
 ```
 
-## 🔧 核心组件说明
+The same record includes `dag_file`, `reasoning_path` (head–relation–tail triples), `entity_info`, `entity_descriptions`, `expanded_nodes` and `leaf_nodes`. When the source DAG includes a Graphviz representation, the record also contains `dot_format`.
 
-### DAG 构建器 (graph_builder.py)
+## Code layout
 
-支持三种搜索策略：
-- **DFS** (深度优先): 快速生成深层链条
-- **BFS** (广度优先): 根部更丰满的图
-- **Hybrid** (混合): 前几层 BFS，后续 DFS
+| Path | Role |
+| --- | --- |
+| `scripts/run.sh`, `src/engine_mp.py`, `src/engine.py` | Shell entry point, multiprocessing engine and threaded engine |
+| `config/`, `src/config.py` | Configuration templates and loader |
+| `src/graph_builder.py`, `src/graph.py`, `src/dag.py` | Graph construction and representation |
+| `src/wikipedia_fetcher.py`, `src/utils/wikidata_utils.py` | Wikipedia retrieval and Wikidata queries |
+| `src/qa_generate.py`, `src/prompt.py` | Generation stages and their prompts: `ITEM_DESCRIPTION_PROMPT`, `QUERY_GENERATE_PROMPT` and `QUERY_FUZZY_PROMPT` |
+| `src/utils/logger.py` | Pipeline logging |
 
-关键参数：
-```yaml
-dag:
-  min_chain_length: 2          # 最小链长
-  default_max_chain_length: 5  # 最大链长
-  search_strategy: 'hybrid'    # 搜索策略
-  hybrid_bfs_limit: 2          # BFS 深度限制
-  strict_mode: true            # 严格模式 (验证识别集唯一性)
-```
+## Troubleshooting
 
-### QA 生成器 (qa_generate.py)
-
-三阶段生成流程：
-1. **Item Description**: 为每个扩展节点生成描述，包含祖先上下文
-2. **Base Query**: 基于图结构生成多跳问题
-3. **Fuzzy Query**: 对问题进行模糊化 (时间范围化、关系泛化)
-
-### Prompt 设计 (prompt.py)
-
-- `ITEM_DESCRIPTION_PROMPT`: 实体描述生成
-- `QUERY_GENERATE_PROMPT`: 基础问题生成
-- `QUERY_FUZZY_PROMPT`: 问题模糊化
-
-## 📈 并发控制
-
-使用 Python `ProcessPoolExecutor` 实现多进程并行：
-
-```yaml
-concurrency:
-  dag_generation_workers: 10   # DAG 生成并发
-  wikipedia_workers: 5         # Wikipedia 获取并发
-  qa_generation_workers: 10    # QA 生成并发
-```
-
-## 🐛 常见问题
-
-### Q: 配置文件找不到？
-
-确保：
-1. 配置文件路径正确
-2. 使用 `--config_path` 或 `-c` 参数指定
-3. 或设置环境变量 `CONFIG_PATH`
-
-### Q: Wikidata 查询超时？
-
-尝试：
-1. 使用本地 Wikidata 服务
-2. 调低并发数 (`dag_generation_workers`)
-3. 增加超时时间 (`wikidata.timeout`)
-
-### Q: 如何跳过已完成的任务？
-
-系统默认跳过已存在 `fuzzy_query/{qid}.json` 的实体。
-
-
-
+- **Configuration file missing.** Check that the file exists, then pass its path with `-c` or set `CONFIG_PATH`.
+- **Wikidata queries time out.** Reduce the graph worker count to send fewer concurrent requests, or configure a compatible local Wikidata service.
+- **Resuming a run.** By default the engine skips entities that already have a final `fuzzy_query/{qid}.json` file.
