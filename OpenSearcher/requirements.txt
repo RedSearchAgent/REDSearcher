@@ -1,0 +1,27 @@
+# Core Dependencies
+requests>=2.28.0
+wikipedia>=1.4.0
+lxml>=4.9.0
+Levenshtein>=0.20.0
+
+# Data Processing
+pandas>=1.5.0
+openpyxl>=3.9.0
+
+# API & Async
+aiohttp>=3.8.0
+google-generativeai>=0.3.0
+
+# Networking & Proxy
+pysocks>=1.7.1
+python-socks>=2.3.0
+
+# Visualization & Graph
+networkx>=2.6
+
+# Logging & Utilities
+python-dotenv>=0.21.0
+
+# Testing & Development (optional, can be commented out for production)
+pytest>=7.0.0
+

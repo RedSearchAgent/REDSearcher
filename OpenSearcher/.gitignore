@@ -1,0 +1,101 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# ---- Virtual environments ----
+.venv/
+venv/
+env/
+ENV/
+.conda/
+conda_env/
+
+# ---- Jupyter Notebook ----
+.ipynb_checkpoints
+*.ipynb~
+
+# ---- PyInstaller ----
+*.manifest
+*.spec
+
+# ---- Installer logs ----
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ---- Unit test / coverage reports ----
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+pytestdebug.log
+
+# ---- Translations ----
+*.mo
+*.pot
+
+# ---- Django / Flask / FastAPI ----
+*.log
+local_settings.py
+db.sqlite3
+instance/
+.webassets-cache
+
+# ---- Scrapy ----
+.scrapy
+
+# ---- Sphinx documentation ----
+docs/_build/
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ---- PyBuilder ----
+target/
+
+# ---- Jupyter / ML experiments ----
+wandb/
+mlruns/
+lightning_logs/
+outputs/
+checkpoints/
+runs/
+logs/
+*.ckpt
+*.pth
+*.pt
+*.h5
+
+# ---- IDEs ----
+.vscode/
+.idea/
+.spyderproject
+.ropeproject
+
+# ---- OS generated files ----
+.DS_Store
+Thumbs.db
+
+# ---- Environment / secrets ----
+.env
+.env.*
+*.env
+*.secret
+
+
+data/
+jupyter/
+.env_*
+/config.yaml

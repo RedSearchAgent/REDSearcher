@@ -1,0 +1,140 @@
+# Deep-KGQA 配置文件示例
+# 复制此文件为 config.yaml 并修改为你的实际配置
+
+# ===== 环境变量配置 =====
+# 指定 .env 文件路径（可选）
+# 如果不指定，默认加载项目根目录下的 .env 文件
+# 示例: dot_env: '.env'
+# 环境变量配置示例请参考: config/env.example
+dot_env: '.env'
+
+# ===== 基础路径配置 =====
+project_root: './data'  # 修改为你的实际路径
+
+# ===== 网络配置 =====
+proxy:
+  enabled: false  # 如需代理，改为 true
+  url: ''  # 填写你的代理地址
+  timeout: 60
+
+# ===== Wikidata配置 =====
+wikidata:
+  endpoint_url: 'https://query.wikidata.org/sparql'  # 公共端点
+  public_endpoint: 'https://query.wikidata.org/sparql'
+  timeout: 45
+  max_retries: 4
+  retry_delay: 3.0
+  retry_backoff: 2.5
+  user_agent: 'KG-Builder/1.0 (mailto:your-email@example.com)'
+  request_interval: 0.5
+
+# ===== DAG构建配置 =====
+dag:
+  min_chain_length: 2
+  default_max_chain_length: 5
+  expand_prob_max: 0.7
+  expand_prob_min: 0.4
+  max_nodes_with_distinguish_set: 10
+  min_nodes_with_distinguish_set: 2
+  min_distinguish_set_size: 2
+  max_attempts_per_node: 5
+  max_attempts_dag_retries: 5
+  strict_mode: true
+  search_strategy: 'hybrid'
+  hybrid_bfs_limit: 2
+
+# ===== 并发配置 =====
+concurrency:
+  dag_generation_workers: 10
+  wikipedia_workers: 5
+  qa_generation_workers: 10
+  sparql_semaphore_size: 4
+  api_semaphore_size: 2
+
+# ===== Gemini API配置 =====
+gemini:
+  api_key: ''  # ⚠️ 填写你的 API Key
+  url: ''
+  temperature: 0.7
+  max_tokens: 4000
+  max_retries: 3
+  retry_delay: 2.0
+
+# ===== QA生成配置 =====
+qa_generation:
+  # 控制是否使用 Gemini API 进行描述生成（true）或使用本地 LLM（false）
+  description_use_gemini: true
+  # 控制是否使用 Gemini API 进行问题模糊化（true）或使用本地 LLM（false）
+  fuzzy_use_gemini: true
+  
+  # 本地 LLM 配置 (当上述开关为 false 时使用)
+  description_llm:
+    token: ''  # API Token
+    endpoint: ''  # API 端点
+    name: 'deepseek-v3.2'  # 模型名称
+  
+  fuzzy_llm:
+    token: ''  # API Token
+    endpoint: ''  # API 端点
+    name: 'deepseek-v3.2'  # 模型名称
+
+# ===== 日志配置 =====
+logging:
+  level: 'INFO'  # DEBUG, INFO, WARNING, ERROR
+  format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+  max_file_size: 104857600  # 100MB
+  backup_count: 5
+
+# ===== Wikipedia配置 =====
+wikipedia:
+  language: 'en'
+  max_content_length: 5000
+  timeout: 30
+  max_retries: 5
+  retry_delay: 2.0
+  retry_backoff: 2.0
+  request_interval: 0.7
+  user_agent: 'KG-Builder Wikipedia Fetcher 1.0'
+
+# ===== 任务监控配置 =====
+task:
+  check_interval: 5.0
+  batch_size: 50
+  max_queue_size: 1000
+  task_timeout: 300
+  health_check_interval: 60
+
+# ===== 质量控制配置 =====
+quality:
+  min_question_length: 100
+  max_question_length: 5000
+  min_chain_uniqueness: 0.8
+  forbidden_relations:
+    - 'named_after'
+    - 'also_known_as'
+    - 'alternative_name'
+    - 'native_name'
+    - 'official_name'
+    - 'short_name'
+    - 'has_ISNI'
+    - 'has_ORCID'
+    - 'has_ISBN'
+    - 'has_ISSN'
+  high_risk_combinations:
+    - ['point_in_time', 'award']
+    - ['publication_date', 'event']
+    - ['employer', 'position']
+
+# ===== 示例实体 =====
+sample_entities:
+  Einstein: 'Q937'
+  Newton: 'Q8736'
+  Shakespeare: 'Q692'
+  Da Vinci: 'Q762'
+  Tesla: 'Q9036'
+  Marie Curie: 'Q7186'
+  Darwin: 'Q1035'
+  Beethoven: 'Q255'
+  Galileo: 'Q307'
+  Plato: 'Q859'
+
